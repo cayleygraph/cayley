@@ -39,12 +39,48 @@ jobs:
     - name: Test
       run: go test -v ./...
 
+  tests-windows-arm64:
+    name: Tests (Windows ARM64)
+    runs-on: windows-11-arm
+    env:
+      CGO_ENABLED: '0'
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.22'
+
+    - name: Dependencies
+      run: go mod download
+
+    - name: Vet
+      shell: bash
+      run: ./vet.sh
+
+    - name: Build
+      run: go build -v -o cayley.exe ./cmd/cayley
+
+    - name: Check binary
+      shell: pwsh
+      run: |
+        .\cayley.exe version
+        $b = [IO.File]::ReadAllBytes("$PWD\cayley.exe")
+        $pe = [BitConverter]::ToInt32($b, 0x3C)
+        $machine = [BitConverter]::ToUInt16($b, $pe + 4)
+        if ($machine -ne 0xAA64) { throw ("cayley.exe is not ARM64 (machine type 0x{0:X4})" -f $machine) }
+
+    - name: Test
+      run: go test -v ./...
+
   release:
     name: Release
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/') || (github.ref == 'refs/heads/ci_tests')
     needs:
       - tests
+      - tests-windows-arm64
     steps:
       - uses: actions/checkout@v4
 
