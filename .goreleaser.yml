@@ -14,8 +14,6 @@ builds:
     ignore:
       - goos: windows
         goarch: arm
-      - goos: windows
-        goarch: arm64
       - goos: darwin
         goarch: arm
       - goos: darwin
