@@ -411,3 +411,26 @@ var testFillValueCases = []struct {
 		},
 	},
 }
+
+func TestLoadIgnoredFields(t *testing.T) {
+	type person struct {
+		ID             quad.IRI `quad:"@id"`
+		Name           string   `quad:"name"`
+		PasswordHash   [32]byte `json:"-" quad:"-"`
+		Callback       func()   `quad:"-"`
+		IgnoredByJSON  [4]byte  `json:"-"`
+		OverriddenJSON [4]byte  `json:"secret" quad:"-"`
+		Untagged       [4]byte
+	}
+
+	sch := schema.NewConfig()
+	qs := memstore.New(
+		quad.Quad{iri("p1"), iri("name"), quad.String("Alice"), nil},
+	)
+
+	var got person
+	err := sch.LoadTo(nil, qs, &got, iri("p1"))
+	require.NoError(t, err)
+	require.Equal(t, iri("p1"), got.ID)
+	require.Equal(t, "Alice", got.Name)
+}
