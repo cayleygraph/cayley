@@ -273,17 +273,25 @@ func (s Except) BuildIterator(qs graph.QuadStore) iterator.Shape {
 }
 func (s Except) Optimize(ctx context.Context, r Optimizer) (Shape, bool) {
 	var opt bool
-	s.Exclude, opt = s.Exclude.Optimize(ctx, r)
+	if s.Exclude != nil {
+		s.Exclude, opt = s.Exclude.Optimize(ctx, r)
+	}
 	if s.From != nil {
 		var opta bool
 		s.From, opta = s.From.Optimize(ctx, r)
 		opt = opt || opta
+		if IsNull(s.From) {
+			return nil, true
+		}
 	}
 	if r != nil {
 		ns, nopt := r.OptimizeShape(ctx, s)
 		return ns, opt || nopt
 	}
 	if IsNull(s.Exclude) {
+		if s.From != nil {
+			return s.From, true
+		}
 		return AllNodes{}, true
 	} else if _, ok := s.Exclude.(AllNodes); ok {
 		return nil, true

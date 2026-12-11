@@ -352,6 +352,42 @@ var optimizeCases = []struct {
 			},
 		},
 	},
+	{
+		name: "except non-existent lookup",
+		qs:   ValLookup{},
+		from: Except{
+			From:    AllNodes{},
+			Exclude: Lookup{quad.IRI("foo")},
+		},
+		opt:    true,
+		expect: AllNodes{},
+	},
+	{
+		name: "except non-existent lookup from fixed",
+		qs:   ValLookup{},
+		from: Except{
+			From:    Fixed{intVal(1)},
+			Exclude: Lookup{quad.IRI("foo")},
+		},
+		opt:    true,
+		expect: Fixed{intVal(1)},
+	},
+	{
+		name: "except from non-existent lookup",
+		qs:   ValLookup{},
+		from: Except{
+			From:    Lookup{quad.IRI("foo")},
+			Exclude: Fixed{intVal(1)},
+		},
+		opt:    true,
+		expect: Null{},
+	},
+	{
+		name:   "except nil from and nil exclude",
+		from:   Except{},
+		opt:    true,
+		expect: AllNodes{},
+	},
 }
 
 func TestOptimize(t *testing.T) {
