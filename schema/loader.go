@@ -146,6 +146,11 @@ func (c *Config) LoadIteratorToDepth(ctx context.Context, qs graph.QuadStore, ds
 	return l.loadIteratorToDepth(ctx, dst, depth, list)
 }
 
+type seenKey struct {
+	id  quad.Value
+	typ reflect.Type
+}
+
 type loader struct {
 	c  *Config
 	qs graph.QuadStore
@@ -153,7 +158,7 @@ type loader struct {
 	pathForType     map[reflect.Type]*path.Path
 	pathForTypeRoot map[reflect.Type]*path.Path
 
-	seen map[quad.Value]reflect.Value
+	seen map[seenKey]reflect.Value
 }
 
 func (c *Config) newLoader(qs graph.QuadStore) *loader {
@@ -164,7 +169,7 @@ func (c *Config) newLoader(qs graph.QuadStore) *loader {
 		pathForType:     make(map[reflect.Type]*path.Path),
 		pathForTypeRoot: make(map[reflect.Type]*path.Path),
 
-		seen: make(map[quad.Value]reflect.Value),
+		seen: make(map[seenKey]reflect.Value),
 	}
 }
 
@@ -369,7 +374,7 @@ func (l *loader) loadToValue(ctx context.Context, dst reflect.Value, depth int, 
 						return err
 					}
 					var ok bool
-					sv, ok = l.seen[fv]
+					sv, ok = l.seen[seenKey{id: fv, typ: ft}]
 					if ok && sv.Type().AssignableTo(f.Type) {
 						df.Set(sv)
 						continue
@@ -474,7 +479,7 @@ func (l *loader) loadIteratorToDepth(ctx context.Context, dst reflect.Value, dep
 			return err
 		}
 		if id != nil {
-			if sv, ok := l.seen[id]; ok {
+			if sv, ok := l.seen[seenKey{id: id, typ: et}]; ok {
 				if slice {
 					dst.Set(reflect.Append(dst, sv.Elem()))
 				} else if chanl {
@@ -519,7 +524,7 @@ func (l *loader) loadIteratorToDepth(ctx context.Context, dst reflect.Value, dep
 			if sv.Kind() != reflect.Ptr && sv.CanAddr() {
 				sv = sv.Addr()
 			}
-			l.seen[id] = sv
+			l.seen[seenKey{id: id, typ: et}] = sv
 		}
 		err = l.loadToValue(ctx, cur, depth, mo, "")
 		if err == errRequiredFieldIsMissing {
