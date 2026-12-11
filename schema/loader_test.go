@@ -411,3 +411,58 @@ var testFillValueCases = []struct {
 		},
 	},
 }
+
+func TestLoadSameNodeDifferentTypes(t *testing.T) {
+	type tlsConfig struct {
+		rdfType struct{} `quad:"@type > ex:TlsConfig"`
+		Version string   `quad:"ex:version"`
+	}
+	type httpEndpoint struct {
+		rdfType   struct{}  `quad:"@type > ex:Http"`
+		URL       string    `quad:"ex:url"`
+		TlsConfig tlsConfig `quad:"ex:tls"`
+	}
+	type service struct {
+		rdfType      struct{}     `quad:"@type > ex:Service"`
+		ID           quad.IRI     `json:"@id"`
+		HttpEndpoint httpEndpoint `quad:"ex:http"`
+	}
+
+	// Shared node _:shared has properties/types for both ex:Http and ex:TlsConfig.
+	// Loading services at depth 1 visits _:shared first as httpEndpoint (depth 1)
+	// and later as tlsConfig (depth 0), which must not panic on type mismatch in seen cache.
+	shared := quad.BNode("shared")
+	ep2 := quad.BNode("ep2")
+	tls1 := quad.BNode("tls1")
+
+	qs := memstore.New(
+		quad.Quad{iri("s1"), typeIRI, iri("ex:Service"), nil},
+		quad.Quad{iri("s1"), iri("ex:http"), shared, nil},
+		quad.Quad{shared, typeIRI, iri("ex:Http"), nil},
+		quad.Quad{shared, iri("ex:url"), quad.String("https://example.io"), nil},
+		quad.Quad{shared, iri("ex:tls"), tls1, nil},
+		quad.Quad{tls1, typeIRI, iri("ex:TlsConfig"), nil},
+		quad.Quad{tls1, iri("ex:version"), quad.String("1.2"), nil},
+
+		quad.Quad{iri("s2"), typeIRI, iri("ex:Service"), nil},
+		quad.Quad{iri("s2"), iri("ex:http"), ep2, nil},
+		quad.Quad{ep2, typeIRI, iri("ex:Http"), nil},
+		quad.Quad{ep2, iri("ex:url"), quad.String("https://cayley.io"), nil},
+		quad.Quad{ep2, iri("ex:tls"), shared, nil},
+		quad.Quad{shared, typeIRI, iri("ex:TlsConfig"), nil},
+		quad.Quad{shared, iri("ex:version"), quad.String("1.3"), nil},
+	)
+
+	sch := schema.NewConfig()
+	var services []service
+	err := sch.LoadToDepth(nil, qs, &services, 1)
+	require.NoError(t, err)
+	require.Len(t, services, 2)
+
+	byID := make(map[quad.IRI]service, len(services))
+	for _, s := range services {
+		byID[s.ID] = s
+	}
+	require.Equal(t, "https://example.io", byID[iri("s1")].HttpEndpoint.URL)
+	require.Equal(t, "https://cayley.io", byID[iri("s2")].HttpEndpoint.URL)
+}
