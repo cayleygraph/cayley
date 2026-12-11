@@ -328,9 +328,6 @@ func (l *loader) loadToValue(ctx context.Context, dst reflect.Value, depth int, 
 		}
 		f := rt.Field(i)
 		name := f.Name
-		if err := checkFieldType(f.Type); err != nil {
-			return err
-		}
 		df := dst.Field(i)
 		if f.Anonymous {
 			if err := l.loadToValue(ctx, df, depth, m, tagPref+name+"."); err != nil {
@@ -341,6 +338,9 @@ func (l *loader) loadToValue(ctx context.Context, dst reflect.Value, depth int, 
 		rules := fields[tagPref+name]
 		if rules == nil {
 			continue
+		}
+		if err := checkFieldType(f.Type); err != nil {
+			return err
 		}
 		arr, ok := m[tagPref+name]
 		if !ok || len(arr) == 0 {
